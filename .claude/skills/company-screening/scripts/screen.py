@@ -14,6 +14,7 @@
   python screen.py peers 컬리
   python screen.py patents 컬리 --competitors "오아시스,쿠팡"
   python screen.py all 컬리 --competitors "오아시스"
+  python screen.py industry 2611,2612        # 업종코드별 상장사 (밸류체인 단계별)
   python screen.py build-universe          # 상장사 업종코드 캐시 (최초 1회, 약 10분)
   python screen.py audit-text <접수번호>    # 감사보고서 원문을 텍스트로 저장
 
@@ -57,6 +58,35 @@ DART_STATUS = {
     "900": "정의되지 않은 오류",
 }
 CORP_CLS = {"Y": "유가증권시장", "K": "코스닥", "N": "코넥스", "E": "기타(비상장)"}
+
+# 한국표준산업분류(KSIC) 중분류(앞 2자리) 이름. 참고용이며, 세부 분류명은 통계분류포털(kssc.kostat.go.kr)에서 확인.
+KSIC_DIVISIONS = {
+    "01": "농업", "02": "임업", "03": "어업", "05": "석탄·원유·천연가스 광업", "06": "금속 광업",
+    "07": "비금속광물 광업", "08": "광업 지원 서비스업", "10": "식료품 제조업", "11": "음료 제조업",
+    "12": "담배 제조업", "13": "섬유제품 제조업", "14": "의복·모피제품 제조업", "15": "가죽·가방·신발 제조업",
+    "16": "목재·나무제품 제조업", "17": "펄프·종이제품 제조업", "18": "인쇄·기록매체 복제업",
+    "19": "코크스·석유정제품 제조업", "20": "화학물질·화학제품 제조업(의약품 제외)", "21": "의료용 물질·의약품 제조업",
+    "22": "고무·플라스틱제품 제조업", "23": "비금속 광물제품 제조업", "24": "1차 금속 제조업",
+    "25": "금속가공제품 제조업", "26": "전자부품·컴퓨터·영상·음향·통신장비 제조업",
+    "27": "의료·정밀·광학기기 및 시계 제조업", "28": "전기장비 제조업", "29": "기타 기계·장비 제조업",
+    "30": "자동차·트레일러 제조업", "31": "기타 운송장비 제조업", "32": "가구 제조업", "33": "기타 제품 제조업",
+    "34": "산업용 기계·장비 수리업", "35": "전기·가스·증기 공급업", "36": "수도업", "37": "하수·폐수 처리업",
+    "38": "폐기물 처리·원료 재생업", "39": "환경 정화·복원업", "41": "종합 건설업", "42": "전문직별 공사업",
+    "45": "자동차·부품 판매업", "46": "도매·상품 중개업", "47": "소매업(자동차 제외)", "49": "육상 운송업",
+    "50": "수상 운송업", "51": "항공 운송업", "52": "창고·운송관련 서비스업", "55": "숙박업", "56": "음식점·주점업",
+    "58": "출판업(소프트웨어 포함)", "59": "영상·오디오 기록물 제작·배급업", "60": "방송업", "61": "우편·통신업",
+    "62": "컴퓨터 프로그래밍·시스템 통합·관리업", "63": "정보서비스업", "64": "금융업", "65": "보험·연금업",
+    "66": "금융·보험 관련 서비스업", "68": "부동산업", "70": "연구개발업", "71": "전문 서비스업",
+    "72": "건축기술·엔지니어링·과학기술 서비스업", "73": "기타 전문·과학·기술 서비스업",
+    "74": "사업시설 관리·조경 서비스업", "75": "사업 지원 서비스업", "76": "임대업(부동산 제외)",
+    "84": "공공행정·국방", "85": "교육 서비스업", "86": "보건업", "87": "사회복지 서비스업",
+    "90": "창작·예술·여가 서비스업", "91": "스포츠·오락 서비스업", "94": "협회·단체", "95": "개인·소비용품 수리업",
+    "96": "기타 개인 서비스업",
+}
+
+
+def ksic_division(code: str) -> str:
+    return KSIC_DIVISIONS.get((code or "")[:2], "")
 
 # 재무 핵심 계정: (표시 이름, account_id 후보, 계정명 후보)
 KEY_ACCOUNTS = [
@@ -216,6 +246,7 @@ def company_overview(corp_code: str) -> dict:
             "adres", "hm_url", "ir_url", "induty_code", "est_dt", "acc_mt"]
     out = {k: js.get(k, "") for k in keep}
     out["corp_cls_name"] = CORP_CLS.get(out["corp_cls"], out["corp_cls"])
+    out["ksic_division"] = ksic_division(out["induty_code"])
     if out["est_dt"]:
         try:
             est = dt.datetime.strptime(out["est_dt"], "%Y%m%d").date()
@@ -416,6 +447,22 @@ def find_peers(induty_code: str, universe: list[dict], exclude: str = "", max_n:
     return result
 
 
+def industry_listing(prefixes: list[str], universe: list[dict], max_n: int = 40) -> list[dict]:
+    """업종코드 앞자리별 상장사 목록. 밸류체인 각 단계(소재·부품·장비·완제품·유통 등)의 상장사를 찾을 때 쓴다."""
+    out = []
+    for pre in prefixes:
+        pre = pre.strip()
+        hits = sorted((u for u in universe if (u.get("induty_code") or "").startswith(pre)),
+                      key=lambda u: (u.get("corp_cls") not in ("Y", "K"), u.get("corp_name", "")))
+        sub = Counter((u.get("induty_code") or "")[:max(len(pre) + 1, 3)] for u in hits)
+        out.append({"prefix": pre, "division": ksic_division(pre), "count": len(hits),
+                    "sub_codes": sub.most_common(10),
+                    "companies": [{"name": h["corp_name"], "stock_code": h["stock_code"],
+                                   "market": CORP_CLS.get(h.get("corp_cls", ""), h.get("corp_cls", "")),
+                                   "induty_code": h.get("induty_code")} for h in hits[:max_n]]})
+    return out
+
+
 # --------------------------------------------------------------------------- KIPRIS
 def kipris_key() -> str | None:
     key = os.environ.get("KIPRIS_API_KEY", "").strip()
@@ -474,7 +521,7 @@ def snapshot_markdown(d: dict) -> str:
     if ov:
         L += ["## 1. 회사 개요", "| 항목 | 내용 |", "|---|---|"]
         for k, label in [("corp_name", "회사명"), ("ceo_nm", "대표"), ("est_dt", "설립일"), ("years_since_est", "업력(년)"),
-                         ("corp_cls_name", "시장"), ("stock_code", "종목코드"), ("induty_code", "업종코드(KSIC)"),
+                         ("corp_cls_name", "시장"), ("stock_code", "종목코드"), ("induty_code", "업종코드(KSIC)"), ("ksic_division", "업종 중분류"),
                          ("adres", "주소"), ("hm_url", "홈페이지"), ("acc_mt", "결산월")]:
             L.append(f"| {label} | {ov.get(k, '') or '-'} |")
         L.append("")
@@ -567,6 +614,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("name")
     s = sub.add_parser("profile", help="개요·재무·주주·공시")
     s.add_argument("query"); s.add_argument("--out", default="screening")
+    s = sub.add_parser("industry", help="업종코드 앞자리별 상장사 목록 (밸류체인 단계별 상장사 찾기)")
+    s.add_argument("prefixes", help="쉼표로 구분, 예: 2611,2612,2929"); s.add_argument("--max", type=int, default=40)
     s = sub.add_parser("peers", help="같은 업종코드의 상장사 후보")
     s.add_argument("query"); s.add_argument("--max", type=int, default=30)
     s = sub.add_parser("patents", help="특허 요약 (+경쟁사 비교)")
@@ -589,6 +638,11 @@ def main(argv: list[str] | None = None) -> int:
             out = {"overview": company_overview(corp["corp_code"]), "financials": financials(corp["corp_code"]),
                    "shareholders": major_shareholders(corp["corp_code"]), "filings": filings(corp["corp_code"])[:30]}
             print(json.dumps(out, ensure_ascii=False, indent=1))
+        elif a.cmd == "industry":
+            uni = load_universe()
+            if not uni:
+                raise ScreeningError("상장사 업종 캐시가 없습니다. 먼저 `python screen.py build-universe`를 실행하세요.")
+            print(json.dumps(industry_listing(a.prefixes.split(","), uni, a.max), ensure_ascii=False, indent=1))
         elif a.cmd == "peers":
             corp = resolve_corp(a.query, load_corp_codes())
             ov = company_overview(corp["corp_code"])

@@ -108,6 +108,18 @@ class TestPeers(unittest.TestCase):
         self.assertEqual(res["levels"][2]["companies"][0]["name"], "다")
 
 
+class TestIndustry(unittest.TestCase):
+    def test_division_and_listing(self):
+        self.assertEqual(screen.ksic_division("47912"), "소매업(자동차 제외)")
+        uni = [{"corp_code": "1", "corp_name": "가", "stock_code": "1", "corp_cls": "K", "induty_code": "26110"},
+               {"corp_code": "2", "corp_name": "나", "stock_code": "2", "corp_cls": "Y", "induty_code": "26120"},
+               {"corp_code": "3", "corp_name": "다", "stock_code": "3", "corp_cls": "Y", "induty_code": "29292"}]
+        res = screen.industry_listing(["261", "2929"], uni)
+        self.assertEqual(res[0]["count"], 2)
+        self.assertEqual(res[0]["companies"][0]["name"], "가")      # 유가증권·코스닥 안에서 이름순
+        self.assertEqual(res[1]["division"], "기타 기계·장비 제조업")
+
+
 class TestPatents(unittest.TestCase):
     def test_parse_and_filter(self):
         total, items = screen.parse_kipris_xml(KIPRIS_XML.encode())

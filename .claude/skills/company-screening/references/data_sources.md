@@ -19,6 +19,8 @@
 | 재무 숫자 | DART `fnlttSinglAcntAll.json` | **사업보고서 제출 회사만** 나온다 |
 | 최대주주 | DART `hyslrSttus.json` | 사업보고서 제출 회사만 |
 | 공시 원문 | DART `document.xml` | 감사보고서 원문을 텍스트로 저장 (비상장 외감법인 재무 확인용) |
+| 업종 중분류 이름 | 스크립트 내장 KSIC 중분류표 | 앞 2자리만. 세부 분류명은 통계분류포털(kssc.kostat.go.kr) |
+| 밸류체인 단계별 상장사 | 상장사 업종 캐시 + `industry` 명령 | 업종코드 앞자리로 조회 |
 | 상장 Peer | DART `company.json`을 상장사 전체에 1회 호출해 캐시 | KSIC 앞자리 일치로 후보 추림 |
 | 특허 | KIPRIS Plus `getWordSearch` | 회사명으로 검색 후 출원인 이름으로 걸러냄 |
 
