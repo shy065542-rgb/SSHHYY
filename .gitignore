@@ -1,0 +1,4 @@
+# 스크리닝 결과물 (회사별 수집 데이터)
+screening/
+__pycache__/
+*.pyc
