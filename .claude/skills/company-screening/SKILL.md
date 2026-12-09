@@ -52,7 +52,13 @@ python .claude/skills/company-screening/scripts/screen.py all "<회사명 또는
 - 밸류체인 표의 상장사는 Peer 후보(같은 단계)와 전략적 인수 후보(앞뒤 단계)로 다시 쓴다.
 
 ### 5단계: 판단과 작성
-[references/criteria.md](references/criteria.md)의 체크리스트로 판정하고, [references/report_template.md](references/report_template.md) 구조로 `screening/<회사>_<날짜>/report.md`를 쓴다.
+[references/criteria.md](references/criteria.md)의 체크리스트로 판정하고, [references/report_template.md](references/report_template.md)의 0~11 구조로 쓴다.
+
+- **결과물은 디자인된 HTML이다.** [references/html_report.md](references/html_report.md)를 읽고, [assets/example_report_body.html](assets/example_report_body.html)의 구조를 따라 `screening/<회사>_<날짜>/report_body.html`을 쓴 뒤 감싼다:
+  `python .claude/skills/company-screening/scripts/build_html.py screening/<회사>_<날짜>/report_body.html --title "<회사> 스크리닝" --out screening/<회사>_<날짜>/report.html`
+  사용자가 마크다운을 원할 때만 report.md도 쓴다.
+- **이미 상장한 회사**면 "비상장 투자 대상" 대신 상장사 메자닌(CB·BW·RCPS 사모)이나 구주(블록딜) 관점으로 판정하고, 요약 맨 위 `.sr-alert`에 그 점을 적는다.
+- **KIPRIS가 오류**(키 만료, 서비스 미신청)면 DART 정기보고서의 지적재산권 표(document.xml 원문)로 특허 건수를 채우고, 출처와 한계에 적는다.
 
 - **상장 Peer**: 스크립트가 준 업종코드(KSIC) 일치 후보는 출발점일 뿐이다. 사용자가 컬리 IPO 때 쓴 방식처럼 걸러서 2~4개로 좁힌다.
   1. 업종 유사성(업종코드) → 2. 사업 유사성(매출 구성, 고객, 사업 모델) → 3. 재무 유사성(흑자 여부, 규모) → 4. 일반 기준(상장 6개월 경과 등)
@@ -65,4 +71,4 @@ python .claude/skills/company-screening/scripts/screen.py all "<회사명 또는
 - 모든 숫자에 출처(DART 접수번호 링크, 기사 URL)를 단다. 금액은 억원 단위로 통일한다.
 - 공개 데이터만 쓴다. 회사 내부 자료(실제 투자요청서, 투심 자료, IR 비공개 자료)를 넣거나 인용하지 않는다. 사용자가 그런 자료를 주면 구조만 참고하고 내용은 쓰지 않는다고 말한다.
 - 판정은 "예비 의견"이다. 투자 권유나 확정 판단처럼 쓰지 않는다.
-- 마지막에 사용자에게 한 줄 결론, 판정, report.md 경로를 알려준다.
+- 마지막에 사용자에게 한 줄 결론, 판정, report.html 경로를 알려준다.
